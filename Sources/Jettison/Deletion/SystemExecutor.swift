@@ -23,7 +23,7 @@ public struct SystemExecutor: DeletionExecuting {
 
         case .simctlDeleteUnavailable:
             guard !dryRun else { return 0 }
-            try await ProcessRunner.runChecked(SimctlClient.xcrun, ["simctl", "delete", "unavailable"])
+            try await sweepUnavailableDevices()
 
         case .dyldCacheSweep:
             guard !dryRun else { return 0 }
@@ -51,6 +51,19 @@ public struct SystemExecutor: DeletionExecuting {
             await invalidateCache(for: path)
         }
         return step.estimatedBytes
+    }
+
+    /// Runtime deletion propagates to device availability asynchronously, so a
+    /// sweep fired immediately after `runtime delete` finds nothing stranded.
+    /// Wait (bounded) for CoreSimulatorService to notice before sweeping.
+    private func sweepUnavailableDevices() async throws {
+        let client = SimctlClient()
+        for attempt in 0..<5 {
+            let devices = (try? await client.devices())?.values.flatMap { $0 } ?? []
+            if devices.contains(where: { $0.isAvailable == false }) { break }
+            if attempt < 4 { try? await Task.sleep(for: .seconds(2)) }
+        }
+        try await ProcessRunner.runChecked(SimctlClient.xcrun, ["simctl", "delete", "unavailable"])
     }
 
     private func sweepOrphanedDyldCaches() async -> Int64 {
