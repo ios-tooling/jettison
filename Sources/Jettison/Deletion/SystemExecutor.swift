@@ -1,0 +1,74 @@
+import Foundation
+
+/// The real deletion executor. Owning tools first; raw file operations only
+/// for the steps whose targets have no tool.
+public struct SystemExecutor: DeletionExecuting {
+    struct ExecutionError: Error, LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    public init() {}
+
+    public func execute(_ step: CleanPlan.Step, dryRun: Bool) async throws -> Int64 {
+        switch step.method {
+        case .simctlDeviceDelete(let udid):
+            guard !dryRun else { return step.estimatedBytes }
+            try await ProcessRunner.runChecked(SimctlClient.xcrun, ["simctl", "delete", udid])
+
+        case .simctlRuntimeDelete(let identifier):
+            var arguments = ["simctl", "runtime", "delete", identifier]
+            if dryRun { arguments.append("--dry-run") }
+            try await ProcessRunner.runChecked(SimctlClient.xcrun, arguments)
+
+        case .simctlDeleteUnavailable:
+            guard !dryRun else { return 0 }
+            try await ProcessRunner.runChecked(SimctlClient.xcrun, ["simctl", "delete", "unavailable"])
+
+        case .dyldCacheSweep:
+            guard !dryRun else { return 0 }
+            return await sweepOrphanedDyldCaches()
+
+        case .truncateInPlace(let path):
+            guard !dryRun else { return step.estimatedBytes }
+            let freed = FileSystemProbe().fileSize(of: URL(fileURLWithPath: path))
+            guard let handle = FileHandle(forWritingAtPath: path) else {
+                throw ExecutionError(message: "Can't open \(path) for truncation")
+            }
+            try handle.truncate(atOffset: 0)
+            try handle.close()
+            await invalidateCache(for: path)
+            return freed
+
+        case .trash(let path):
+            guard !dryRun else { return step.estimatedBytes }
+            try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
+            await invalidateCache(for: path)
+
+        case .remove(let path):
+            guard !dryRun else { return step.estimatedBytes }
+            try FileManager.default.removeItem(atPath: path)
+            await invalidateCache(for: path)
+        }
+        return step.estimatedBytes
+    }
+
+    private func sweepOrphanedDyldCaches() async -> Int64 {
+        let probe = FileSystemProbe()
+        var freed: Int64 = 0
+        for orphan in await DyldCacheFinder().orphanedCacheDirectories() {
+            let size = await probe.allocatedSize(of: orphan)
+            do {
+                try FileManager.default.removeItem(at: orphan)
+                freed += size
+            } catch {
+                continue    // root-owned leftovers stay; the sweep is best-effort
+            }
+        }
+        return freed
+    }
+
+    private func invalidateCache(for path: String) async {
+        await FileSystemProbe.cache.invalidate(pathPrefix: path)
+    }
+}
