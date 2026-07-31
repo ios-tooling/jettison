@@ -14,9 +14,14 @@ public final class Jettison {
     public internal(set) var progress = ScanProgress()
     public let categories: [CategoryState]
     public var approved: Set<Item.ID> = []
+    /// Items the host has opted out of cleaning — auto items included. The
+    /// framework never prunes this set (IDs are stable across rescans), so a
+    /// host can persist it and re-apply it on launch.
+    public var excluded: Set<Item.ID> = []
     public var settings: Settings
 
-    /// What a clean would free right now: auto items plus approved review items.
+    /// What a clean would free right now: auto items plus approved review
+    /// items, minus anything excluded.
     public internal(set) var reclaimableBytes: Int64 = 0
     public internal(set) var lastEstimateAt: Date?
     public internal(set) var lastReport: CleanReport?
@@ -70,10 +75,22 @@ public final class Jettison {
         updateReclaimableFromItems()
     }
 
+    public func exclude(_ id: Item.ID) {
+        excluded.insert(id)
+        updateReclaimableFromItems()
+    }
+
+    public func include(_ id: Item.ID) {
+        excluded.remove(id)
+        updateReclaimableFromItems()
+    }
+
     public func plan() -> CleanPlan { PlanBuilder.plan(for: selectedItems) }
 
     var selectedItems: [Item] {
-        categories.flatMap(\.items).filter { $0.isAuto || approved.contains($0.id) }
+        categories.flatMap(\.items).filter {
+            ($0.isAuto || approved.contains($0.id)) && !excluded.contains($0.id)
+        }
     }
 
     func updateReclaimableFromItems() {

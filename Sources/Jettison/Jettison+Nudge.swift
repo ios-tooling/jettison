@@ -28,6 +28,7 @@ extension Jettison {
         let settings = self.settings
         let clock = self.now
         let currentApprovals = approved
+        let currentExclusions = excluded
 
         let estimate = await Task.detached(priority: .utility) { () -> Int64 in
             var total: Int64 = 0
@@ -36,8 +37,10 @@ extension Jettison {
                                                                  progress: { _ in }) else { continue }
                 let items = RuleEngine.items(for: category, entries: entries,
                                              settings: settings, now: clock())
-                total += items.filter { $0.isAuto || currentApprovals.contains($0.id) }
-                    .reduce(0) { $0 + $1.sizeBytes }
+                total += items.filter {
+                    ($0.isAuto || currentApprovals.contains($0.id)) && !currentExclusions.contains($0.id)
+                }
+                .reduce(0) { $0 + $1.sizeBytes }
             }
             return total
         }.value
