@@ -6,13 +6,15 @@ import JettisonTestSupport
 struct RuntimeRulesTests {
     let settings = Settings()
 
-    @Test func newestPerPlatformIsKeptEvenWhenLongUnused() {
+    @Test func newestPerPlatformIsCleanedWhenLongUnused() {
         let newest = Fixtures.runtime(identifier: "new", version: "18.4", lastUsedAt: daysAgo(400))
         let older = Fixtures.runtime(identifier: "old", version: "17.5", build: "21F79",
                                      lastUsedAt: daysAgo(400))
         let items = RuntimeRules.classify([newest, older], settings: settings, now: testNow)
-        #expect(items.count == 1)
-        #expect(items[0].id == Item.ID(category: .simulatorRuntimes, key: "old"))
+        #expect(Set(items.map(\.id)) == Set([
+            Item.ID(category: .simulatorRuntimes, key: "new"),
+            Item.ID(category: .simulatorRuntimes, key: "old"),
+        ]))
     }
 
     @Test func outdatedBuildIsAutoCleanedEvenIfRecentlyUsed() {
@@ -32,6 +34,14 @@ struct RuntimeRulesTests {
         let aged = Fixtures.runtime(identifier: "aged", version: "25.0", installedAt: daysAgo(45))
         let items = RuntimeRules.classify([newest, fresh, aged], settings: settings, now: testNow)
         #expect(items.map { $0.id } == [Item.ID(category: .simulatorRuntimes, key: "aged")])
+        #expect(items[0].autoReason == "never used")
+    }
+
+    @Test func soleNeverUsedPlatformRuntimeIsCleanedAfterGrace() {
+        let watchOS = Fixtures.runtime(identifier: "watch", platform: "watchOS", version: "11.5",
+                                       installedAt: daysAgo(45))
+        let items = RuntimeRules.classify([watchOS], settings: settings, now: testNow)
+        #expect(items.map(\.id) == [Item.ID(category: .simulatorRuntimes, key: "watch")])
         #expect(items[0].autoReason == "never used")
     }
 

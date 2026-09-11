@@ -22,6 +22,15 @@ struct DeviceSupportRulesTests {
         #expect(items.isEmpty)
     }
 
+    @Test func recentSupersededBuildOfSameVersionIsCleaned() {
+        let newest = Fixtures.deviceSupport(version: "27.0", build: "24A5430a", modifiedAt: daysAgo(2))
+        let superseded = Fixtures.deviceSupport(version: "27.0", build: "24A5424a", modifiedAt: daysAgo(5))
+        let items = DeviceSupportRules.classify([newest, superseded], settings: settings, now: testNow)
+        #expect(items.count == 1)
+        #expect(items[0].url == superseded.url)
+        #expect(items[0].autoReason?.contains("superseded build for 27.0") == true)
+    }
+
     @Test func differentHardwareIsIndependent() {
         let phone = Fixtures.deviceSupport(hardware: "iPhone13,3", modifiedAt: daysAgo(200))
         let pad = Fixtures.deviceSupport(hardware: "iPad13,1", modifiedAt: daysAgo(200))

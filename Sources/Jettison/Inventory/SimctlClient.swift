@@ -44,7 +44,30 @@ struct SimctlClient: Sendable {
     func devices() async throws -> [String: [Device]] {
         struct DeviceList: Decodable { var devices: [String: [Device]] }
         let output = try await ProcessRunner.runChecked(Self.xcrun, ["simctl", "list", "devices", "-j"])
-        return try JSONDecoder().decode(DeviceList.self, from: output.stdout).devices
+        var devices = try JSONDecoder().decode(DeviceList.self, from: output.stdout).devices
+        for runtime in devices.keys {
+            devices[runtime] = devices[runtime]?.map { device in
+                guard device.lastBootedAt == nil,
+                      let date = Self.persistedLastUsedAt(for: device.udid) else { return device }
+                var enriched = device
+                enriched.lastBootedAt = ISO8601DateFormatter().string(from: date)
+                return enriched
+            }
+        }
+        return devices
+    }
+
+    /// Recent simctl versions omit `lastBootedAt` from device-list JSON but
+    /// persist the equivalent `lastUsedAt` value in each device's plist.
+    private static func persistedLastUsedAt(for udid: String) -> Date? {
+        let plist = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Developer/CoreSimulator/Devices")
+            .appendingPathComponent(udid)
+            .appendingPathComponent("device.plist")
+        guard let data = try? Data(contentsOf: plist),
+              let values = try? PropertyListSerialization.propertyList(from: data, format: nil)
+                as? [String: Any] else { return nil }
+        return values["lastUsedAt"] as? Date
     }
 
     static func parseDate(_ string: String?) -> Date? {

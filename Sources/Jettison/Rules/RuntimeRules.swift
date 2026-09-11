@@ -1,8 +1,8 @@
 import Foundation
 
 /// Simulator runtime images. Auto-clean: outdated builds, unused past the
-/// window, never-used past the grace period — but never the newest installed
-/// runtime per platform, and never anything simctl marks undeletable.
+/// window, never-used past the grace period — including a platform's newest
+/// runtime when it is genuinely unused, but never anything simctl marks undeletable.
 enum RuntimeRules {
     struct Record {
         let entry: DiscoveredEntry
@@ -18,14 +18,8 @@ enum RuntimeRules {
                           build: build, lastUsedAt: lastUsed, installedAt: installed, deletable: deletable)
         }
 
-        let newestPerPlatform = Dictionary(grouping: records, by: \.platform).compactMapValues { group in
-            group.max { VersionOrdering.compare(version: $0.version, build: $0.build,
-                                                against: $1.version, build: $1.build) == .orderedAscending }
-        }
-
         return records.compactMap { record in
             guard record.deletable,
-                  newestPerPlatform[record.platform]?.identifier != record.identifier,
                   let reason = deletionReason(for: record, in: records, settings: settings, now: now)
             else { return nil }
 
