@@ -33,6 +33,14 @@ public enum Fixtures {
                                facts: .derivedData(projectName: project))
     }
 
+    public static func projectBuild(project: String = "Tools/App", folder: String = ".build",
+                                    git: DiscoveredEntry.GitStanding = .ignored,
+                                    sizeBytes: Int64 = 1_000_000_000,
+                                    modifiedAt: Date? = nil) -> DiscoveredEntry {
+        DiscoveredEntry(url: URL(fileURLWithPath: "/projects/\(project)/\(folder)"), title: project,
+                        sizeBytes: sizeBytes, modifiedAt: modifiedAt, facts: .projectBuild(git: git))
+    }
+
     public static func device(udid: String = UUID().uuidString, name: String = "iPhone 17",
                               deviceType: String = "iPhone-17", runtime: String = "iOS-26-0",
                               sizeBytes: Int64 = 2_000_000_000, isAvailable: Bool = true,

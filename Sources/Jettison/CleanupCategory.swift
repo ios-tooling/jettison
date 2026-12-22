@@ -16,7 +16,7 @@ public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiab
         switch self {
         case .simulatorRuntimes: "Simulator Runtimes"
         case .deviceSupport: "Device Support"
-        case .derivedData: "Derived Data"
+        case .derivedData: "Derived Data & Build Folders"
         case .simulatorDevices: "Simulator Devices"
         case .archives: "Archives"
         case .downloads: "Downloads"

@@ -9,6 +9,7 @@ enum RuleEngine {
         case .simulatorRuntimes: RuntimeRules.classify(entries, settings: settings, now: now)
         case .deviceSupport: DeviceSupportRules.classify(entries, settings: settings, now: now)
         case .derivedData: DerivedDataRules.classify(entries, settings: settings, now: now)
+            + ProjectBuildRules.classify(entries, settings: settings, now: now)
         case .simulatorDevices: SimulatorDeviceRules.classify(entries, settings: settings, now: now)
         case .archives: ArchiveRules.classify(entries, settings: settings, now: now)
         case .downloads: DownloadsRules.classify(entries, settings: settings, now: now)

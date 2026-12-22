@@ -49,6 +49,15 @@ public struct SystemExecutor: DeletionExecuting {
             guard !dryRun else { return step.estimatedBytes }
             try FileManager.default.removeItem(atPath: path)
             await invalidateCache(for: path)
+
+        case .removeIfUntouched(let path, let since):
+            guard !dryRun else { return step.estimatedBytes }
+            await invalidateCache(for: path)    // measure what's there now, not what the scan saw
+            guard try await FileSystemProbe().staleTree(at: URL(fileURLWithPath: path), cutoff: since) != nil else {
+                throw ExecutionError(message: "Changed since the scan, so it wasn't removed")
+            }
+            try FileManager.default.removeItem(atPath: path)
+            await invalidateCache(for: path)
         }
         return step.estimatedBytes
     }

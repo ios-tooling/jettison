@@ -51,20 +51,27 @@ struct FileSystemProbe: Sendable {
 }
 
 actor SizeCache {
-    private struct Entry { let size: Int64; let measuredAt: Date }
+    private struct Entry { let size: Int64; let newest: Date?; let measuredAt: Date }
     private var entries: [String: Entry] = [:]
     private let ttl: TimeInterval = 3600
 
-    func size(for path: String) -> Int64? {
-        guard let entry = entries[path], Date().timeIntervalSince(entry.measuredAt) < ttl else { return nil }
-        return entry.size
+    func size(for path: String) -> Int64? { entry(for: path)?.size }
+
+    func tree(for path: String) -> TreeMeasure? {
+        guard let entry = entry(for: path), let newest = entry.newest else { return nil }
+        return TreeMeasure(size: entry.size, newest: newest)
     }
 
-    func store(_ size: Int64, for path: String) {
-        entries[path] = Entry(size: size, measuredAt: Date())
+    func store(_ size: Int64, newest: Date? = nil, for path: String) {
+        entries[path] = Entry(size: size, newest: newest, measuredAt: Date())
     }
 
     func invalidate(pathPrefix: String) {
         entries = entries.filter { !$0.key.hasPrefix(pathPrefix) }
+    }
+
+    private func entry(for path: String) -> Entry? {
+        guard let entry = entries[path], Date().timeIntervalSince(entry.measuredAt) < ttl else { return nil }
+        return entry
     }
 }

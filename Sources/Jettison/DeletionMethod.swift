@@ -10,6 +10,9 @@ public enum DeletionMethod: Hashable, Sendable, Codable {
     case truncateInPlace(path: String)
     case trash(path: String)
     case remove(path: String)
+    /// Removes a folder only if nothing inside it is newer than `since` at the
+    /// moment of deletion; the scan that offered it may be hours old.
+    case removeIfUntouched(path: String, since: Date)
 
     public var commandPreview: String {
         switch self {
@@ -19,7 +22,7 @@ public enum DeletionMethod: Hashable, Sendable, Codable {
         case .dyldCacheSweep(let path): "remove orphaned dyld cache \(path)"
         case .truncateInPlace(let path): "truncate \(path)"
         case .trash(let path): "move to Trash: \(path)"
-        case .remove(let path): "remove \(path)"
+        case .remove(let path), .removeIfUntouched(let path, _): "remove \(path)"
         }
     }
 
@@ -29,7 +32,7 @@ public enum DeletionMethod: Hashable, Sendable, Codable {
         case .simctlRuntimeDelete: .simulatorRuntimes
         case .simctlDeleteUnavailable: .unavailableSweep
         case .dyldCacheSweep: .dyldSweep
-        case .truncateInPlace, .trash, .remove: .fileOperations
+        case .truncateInPlace, .trash, .remove, .removeIfUntouched: .fileOperations
         }
     }
 }
